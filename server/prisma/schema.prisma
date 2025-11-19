@@ -1,0 +1,85 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  avatars      Avatar[]
+  commandLogs  CommandLog[]
+
+  @@map("users")
+}
+
+model Avatar {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  status    AvatarStatus @default(PENDING)
+  avatarUrl String?  @map("avatar_url")
+  metaJson  Json?    @map("meta_json")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  motionJobs  MotionJob[]
+  commandLogs CommandLog[]
+
+  @@map("avatars")
+}
+
+model MotionJob {
+  id           String        @id @default(cuid())
+  avatarId     String        @map("avatar_id")
+  action       String
+  status       MotionStatus  @default(PENDING)
+  animationUrl String?       @map("animation_url")
+  metaJson     Json?         @map("meta_json")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  completedAt  DateTime?     @map("completed_at")
+
+  avatar Avatar @relation(fields: [avatarId], references: [id], onDelete: Cascade)
+
+  @@map("motion_jobs")
+}
+
+model CommandLog {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  avatarId    String?  @map("avatar_id")
+  commandText String   @map("command_text")
+  parsedAction Json?   @map("parsed_action")
+  result      Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatar Avatar? @relation(fields: [avatarId], references: [id], onDelete: SetNull)
+
+  @@map("command_logs")
+}
+
+enum AvatarStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum MotionStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+

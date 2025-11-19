@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:14-alpine
+    container_name: danceavatar-postgres
+    environment:
+      POSTGRES_USER: danceavatar
+      POSTGRES_PASSWORD: danceavatar123
+      POSTGRES_DB: danceavatar
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U danceavatar"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: danceavatar-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: danceavatar-server
+    environment:
+      DATABASE_URL: postgresql://danceavatar:danceavatar123@postgres:5432/danceavatar?schema=public
+      REDIS_URL: redis://redis:6379
+      PORT: 3001
+      NODE_ENV: development
+      CORS_ORIGIN: http://localhost:5173
+      # Add your API keys here or use .env file
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      S3_BUCKET: ${S3_BUCKET}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AVATAR_API_KEY: ${AVATAR_API_KEY}
+      MOTION_API_KEY: ${MOTION_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      WHISPER_API_KEY: ${WHISPER_API_KEY:-${OPENAI_API_KEY}}
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+      - server_logs:/app/logs
+    command: npm run dev
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: danceavatar-client
+    ports:
+      - "5173:80"
+    depends_on:
+      - server
+    environment:
+      VITE_API_URL: http://localhost:3001/api/v1
+
+volumes:
+  postgres_data:
+  server_logs:
+
